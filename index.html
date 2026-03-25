@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>寶可夢 3D 卡牌對戰遊戲</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --text-color: #fff;
+            --card-bg: #16213e;
+            --primary: #e94560;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* 防文字反白 */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* --- 頂部控制區 --- */
+        header {
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            transition: opacity 0.3s;
+        }
+
+        button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        #status-text {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        /* --- 第一階段：3D 旋轉選卡畫面 --- */
+        #selection-phase {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-grow: 1;
+            width: 100%;
+        }
+
+        .scene {
+            width: 250px;
+            height: 350px;
+            perspective: 1000px;
+            touch-action: pan-y; /* 防手機左右滑動干擾，保留上下滑動 */
+        }
+
+        .carousel {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out; /* 平滑跟隨拖曳 */
+        }
+
+        .card {
+            position: absolute;
+            width: 200px;
+            height: 320px;
+            left: 25px;
+            top: 15px;
+            background-color: var(--card-bg);
+            border: 2px solid #0f3460;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            backface-visibility: hidden;
+        }
+
+        .card img {
+            width: 120px;
+            height: 120px;
+            object-fit: contain;
+            filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.5));
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 5px 0;
+            text-align: center;
+        }
+
+        .card-eng {
+            font-size: 12px;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+
+        .card-types {
+            font-size: 12px;
+            background: #0f3460;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .card-stats {
+            font-size: 14px;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 15px;
+        }
+
+        .card button {
+            width: 80%;
+            padding: 8px;
+            background-color: #4caf50;
+        }
+
+        /* --- 第二階段：戰鬥畫面 --- */
+        #battle-phase {
+            display: none; /* 預設隱藏 */
+            width: 100%;
+            max-width: 1000px;
+            flex-grow: 1;
+            padding: 20px;
+        }
+
+        .battle-arena {
+            display: flex;
+            flex-direction: row; /* 電腦版橫向排列 */
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .slot {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 戰鬥文字紀錄區 */
+        .log-slot {
+            flex: 1.5;
+            height: 350px;
+            background-color: #000;
+            color: #fff;
+            border: 3px solid #e94560;
+            border-radius: 10px;
+            padding: 15px;
+            overflow-y: auto;
+            font-family: monospace;
+            line-height: 1.6;
+        }
+
+        .log-entry { margin-bottom: 8px; }
+        .log-entry.damage { color: #ff5252; }
+        .log-entry.system { color: #ffd700; }
+
+        /* 電腦版 Flexbox 順序 */
+        .player-slot { order: 1; }
+        .log-slot { order: 2; }
+        .opponent-slot { order: 3; }
+
+        /* RWD 響應式手機版 (< 768px) */
+        @media (max-width: 768px) {
+            .scene {
+                transform: scale(0.65); /* 縮小 3D 舞台防跑版 */
+            }
+            .battle-arena {
+                flex-direction: column; /* 改為垂直排列 */
+            }
+            /* 手機版 Flexbox 順序：對手 -> 文字紀錄 -> 玩家 */
+            .opponent-slot { order: 1; }
+            .log-slot { 
+                order: 2; 
+                width: 100%;
+                height: 250px;
+            }
+            .player-slot { order: 3; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>寶可夢 3D 競技場</h1>
+        <button id="draw-btn" disabled>抽取 5 張</button>
+        <div id="status-text">正在下載全國中文圖鑑...</div>
+    </header>
+
+    <main id="selection-phase">
+        <div class="scene">
+            <div class="carousel" id="carousel">
+                </div>
+        </div>
+    </main>
+
+    <main id="battle-phase">
+        <div class="battle-arena">
+            <div class="slot player-slot" id="player-container"></div>
+            <div class="log-slot" id="battle-log">
+                <div class="log-entry system">等待戰鬥開始...</div>
+            </div>
+            <div class="slot opponent-slot" id="opponent-container"></div>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
